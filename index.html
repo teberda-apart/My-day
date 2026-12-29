@@ -330,7 +330,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 </svg>
                 Чтобы переместить задачу, удерживайте её карточку и перетащите. Разделы можно перемещать за иконку захвата.
             </span>
-            <span class="hidden sm:inline text-zinc-600">Автосброс: 15ч</span>
         </div>
 
         <!-- Форма быстрого добавления задачи -->
@@ -531,30 +530,18 @@ Check your Browserslist config to be sure that your targets are set up correctly
             if (!state.soundEnabled) return;
             const ctx = ensureAudioContext();
             if (!ctx) return;
-
-            const now = ctx.currentTime;
-
-            // Основной колокольчик (E5 -> B5 лёгкий обертон)
-            const notes = [
-                { freq: 880, gain: 0.16, duration: 0.45 },
-                { freq: 1318.5, gain: 0.11, duration: 0.55 },
-                { freq: 1760, gain: 0.05, duration: 0.35 }
-            ];
-
-            notes.forEach((n, idx) => {
+            // Победный перелив: [частота, задержка, длительность, громкость]
+            [[1047,0,.3,.22],[1319,.07,.3,.22],[1568,.14,.3,.22],[2093,.21,.8,.25]].forEach(([freq, delay, dur, vol]) => {
                 const osc = ctx.createOscillator();
-                const gainNode = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(n.freq, now + idx * 0.035);
-
-                gainNode.gain.setValueAtTime(0.0001, now + idx * 0.035);
-                gainNode.gain.exponentialRampToValueAtTime(n.gain, now + idx * 0.035 + 0.015);
-                gainNode.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.035 + n.duration);
-
-                osc.connect(gainNode);
-                gainNode.connect(ctx.destination);
-                osc.start(now + idx * 0.035);
-                osc.stop(now + idx * 0.035 + n.duration + 0.02);
+                const gain = ctx.createGain();
+                const t = ctx.currentTime + delay;
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.0001, t);
+                gain.gain.exponentialRampToValueAtTime(vol, t + 0.005);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                osc.connect(gain).connect(ctx.destination);
+                osc.start(t);
+                osc.stop(t + dur);
             });
         }
 
@@ -703,6 +690,8 @@ Check your Browserslist config to be sure that your targets are set up correctly
 
         // Проверка 15-часового автосброса для каждой задачи
         function checkAutoResetTasks() {
+            return false; // автосброс отключён
+
             const now = Date.now();
             let changed = false;
 
@@ -837,15 +826,6 @@ Check your Browserslist config to be sure that your targets are set up correctly
             }`;
             textSpan.textContent = task.text;
             textWrapper.appendChild(textSpan);
-
-            // Бейдж обратного отсчёта 15ч
-            if (task.completed && task.completedAt) {
-                const badge = document.createElement('span');
-                badge.className = 'inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-red-500/10 text-red-400 border border-red-500/20 tabular-nums';
-                badge.setAttribute('data-countdown-id', task.id);
-                badge.textContent = formatRemainingTime(task.completedAt);
-                textWrapper.appendChild(badge);
-            }
 
             left.appendChild(textWrapper);
             const checkLabel = document.createElement('label');
