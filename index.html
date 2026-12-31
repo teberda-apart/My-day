@@ -376,6 +376,10 @@ Check your Browserslist config to be sure that your targets are set up correctly
                 <button type="button" id="save-copy-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-zinc-300 border border-zinc-800 hover:bg-zinc-800 transition-colors">
                     💾 Сохранить копию
                 </button>
+                <input type="file" id="restore-input" accept=".txt,text/plain" class="hidden">
+                <button type="button" id="restore-btn" class="ml-2 px-4 py-2 rounded-xl text-sm font-medium text-zinc-300 border border-zinc-800 hover:bg-zinc-800 transition-colors">
+                    📂 Восстановить
+                </button>
             </div>
 
         <!-- Баннер, если все задачи выполнены и скрыты -->
@@ -1472,6 +1476,29 @@ Check your Browserslist config to be sure that your targets are set up correctly
             a.click();
             a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
+        });
+
+        // Восстановление задач из сохранённой копии
+        const restoreInput = document.getElementById('restore-input');
+        document.getElementById('restore-btn').addEventListener('click', () => restoreInput.click());
+        restoreInput.addEventListener('change', async () => {
+            const file = restoreInput.files[0];
+            restoreInput.value = '';
+            if (!file) return;
+            const periods = { 'Утро': 'morning', 'День': 'afternoon', 'Вечер': 'evening', 'В любое время': 'anytime' };
+            let period = 'anytime';
+            const tasks = [];
+            (await file.text()).split(/\r?\n/).forEach(line => {
+                if (periods[line.trim()]) period = periods[line.trim()];
+                else if (line.startsWith('- ') && line.slice(2).trim()) {
+                    tasks.push({ id: 'r' + Date.now() + '_' + tasks.length, text: line.slice(2).trim(), period, completed: false, completedAt: null });
+                }
+            });
+            if (!tasks.length) return alert('В этом файле нет задач. Выберите файл «Мой-день-копия».');
+            if (!confirm(`Заменить текущий список задачами из копии (${tasks.length})?`)) return;
+            state.tasks = tasks;
+            saveState();
+            location.reload();
         });
 
         cancelEditBtn.addEventListener('click', closeEditModal);
